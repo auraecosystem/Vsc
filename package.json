@@ -1,0 +1,13 @@
+{
+  "name": "vsc-devcontainer-tooling",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Node.js tooling for the Vsc .NET development container",
+  "scripts": {
+    "test": "node --test",
+    "devcontainer:version": "devcontainer --version"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
