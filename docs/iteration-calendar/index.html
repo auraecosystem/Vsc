@@ -1,0 +1,1453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>C# in VS Code - Iteration Calendar</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: #F1F5F9;
+      color: #1E293B;
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 0 48px 80px;
+      min-height: 100vh;
+    }
+
+    /* Sticky top bar */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: #F1F5F9;
+      padding: 28px 0 16px;
+    }
+    .top-bar h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: #0F172A;
+      letter-spacing: -0.3px;
+    }
+
+    /* Month sections */
+    .month-section {
+      margin-bottom: 40px;
+      max-width: 1100px;
+    }
+    .month-heading {
+      font-size: 24px;
+      font-weight: 700;
+      color: #0F172A;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+      padding-top: 8px;
+    }
+
+    .cal {
+      width: 100%;
+      background: #FFFFFF;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      overflow: hidden;
+    }
+
+    .cal-header {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      background: #0F172A;
+    }
+    .cal-header-cell {
+      padding: 10px 0;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #94A3B8;
+    }
+    .cal-header-cell.weekend { color: #475569; }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+    }
+    .cal-day {
+      min-height: 120px;
+      border-right: 1px solid #E2E8F0;
+      border-bottom: 1px solid #E2E8F0;
+      padding: 8px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    .cal-day:nth-child(7n) { border-right: none; }
+    .cal-day.outside { background: #F8FAFC; }
+    .cal-day.weekend { background: #FAFBFD; }
+    .cal-day.today {
+      outline: 2.5px solid #3B82F6;
+      outline-offset: -2.5px;
+      z-index: 3;
+    }
+
+    .day-number {
+      font-size: 13px;
+      font-weight: 600;
+      color: #64748B;
+      margin-bottom: 0;
+    }
+    .cal-day.outside .day-number { color: #CBD5E1; }
+    .cal-day.today .day-number { color: #3B82F6; font-weight: 800; }
+
+    .band {
+      position: absolute;
+      height: 24px;
+      top: 30px;
+      display: flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 600;
+      z-index: 2;
+      overflow: hidden;
+      white-space: nowrap;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .band-start {
+      left: 6px;
+      right: -1px;
+      border-radius: 6px 0 0 6px;
+      padding-left: 8px;
+    }
+    .band-mid {
+      left: -1px;
+      right: -1px;
+    }
+    .band-end {
+      left: -1px;
+      right: 6px;
+      border-radius: 0 6px 6px 0;
+    }
+    .band-start.band-end {
+      left: 6px;
+      right: 6px;
+      border-radius: 6px;
+      padding-left: 8px;
+    }
+
+    .band-planning { background: #DBEAFE; color: #1E40AF; }
+    .band-dev      { background: #D1FAE5; color: #065F46; }
+    .band-endgame  { background: #FEE2E2; color: #991B1B; }
+    .band-secondary { top: 58px; }
+    .band-thanksgiving { background: #111827; color: #FFFFFF; top: 58px; }
+    .band-dev-v1v2 {
+      z-index: 4;
+    }
+    .band-span-2 {
+      right: calc(-100% - 1px);
+    }
+
+    .tags {
+      margin-top: 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .tag-freeze      { background: #FEF3C7; color: #92400E; }
+    .tag-release     { background: #7C3AED; color: #F5F3FF; white-space: normal; }
+    .tag-prerelease  { background: #F3E8FF; color: #6B21A8; }
+    .tag-snapping    { background: #D1D5DB; color: #1F2937; }
+    .tag-cti         { background: #CFFAFE; color: #155E75; }
+
+    /* Sticky legend at bottom */
+    .legend {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      gap: 20px;
+      justify-content: center;
+      padding: 14px 48px;
+      background: #F1F5F9;
+      border-top: 1px solid #E2E8F0;
+      z-index: 10;
+      flex-wrap: wrap;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #475569;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .legend-swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+    }
+    .sw-planning   { background: #DBEAFE; }
+    .sw-dev        { background: #D1FAE5; }
+    .sw-endgame    { background: #FEE2E2; }
+    .sw-freeze     { background: #FEF3C7; }
+    .sw-release    { background: #7C3AED; }
+    .sw-prerelease { background: #F3E8FF; }
+    .sw-snapping   { background: #D1D5DB; }
+    .sw-cti        { background: #CFFAFE; }
+  </style>
+</head>
+<body>
+
+  <!-- Sticky top bar -->
+  <div class="top-bar">
+    <h1>C# in VS Code - Iteration Calendar</h1>
+  </div>
+
+  <!-- ==================== MAY ITERATION ==================== -->
+  <div class="month-section" id="may">
+    <div class="month-heading">May 2026</div>
+    <div class="cal">
+      <div class="cal-header">
+        <div class="cal-header-cell">Sun</div>
+        <div class="cal-header-cell">Mon</div>
+        <div class="cal-header-cell">Tue</div>
+        <div class="cal-header-cell">Wed</div>
+        <div class="cal-header-cell">Thu</div>
+        <div class="cal-header-cell">Fri</div>
+        <div class="cal-header-cell weekend">Sat</div>
+      </div>
+      <div class="cal-grid">
+        <!-- Week 1: May 3 - 9 -->
+        <div class="cal-day weekend"><div class="day-number">3</div></div>
+        <div class="cal-day">
+          <div class="day-number">4</div>
+          <div class="band band-planning band-start">Planning</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">5</div>
+          <div class="band band-planning band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">6</div>
+          <div class="band band-planning band-end"></div>
+          <div class="tags">
+            <div class="tag tag-release">Apr Stable Release</div>
+            <div class="tag tag-prerelease">May Pre-release 1</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">7</div>
+          <div class="band band-dev band-start">Dev</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">8</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">9</div></div>
+
+        <!-- Week 2: May 10 - 16 -->
+        <div class="cal-day weekend"><div class="day-number">10</div></div>
+        <div class="cal-day">
+          <div class="day-number">11</div>
+          <div class="band band-dev band-start">Dev</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">12</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">13</div>
+          <div class="band band-dev band-mid"></div>
+          <div class="tags">
+            <div class="tag tag-prerelease">May Pre-release 2</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">14</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">15</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">16</div></div>
+
+        <!-- Week 3: May 17 - 23 -->
+        <div class="cal-day weekend"><div class="day-number">17</div></div>
+        <div class="cal-day">
+          <div class="day-number">18</div>
+          <div class="band band-dev band-start">Dev</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">19</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">20</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">21</div>
+          <div class="band band-dev band-dev-v1v2 band-span-2 band-start">DEV - V1 &amp; V2</div>
+          <div class="tags">
+            <div class="tag tag-prerelease">May Pre-release 1</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">22</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">23</div></div>
+
+        <!-- Week 4: May 24 - 30 -->
+        <div class="cal-day weekend"><div class="day-number">24</div></div>
+        <div class="cal-day">
+          <div class="day-number">25</div>
+          <div class="band band-dev band-dev-v1v2 band-span-2 band-start">DEV - V1 &amp; V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">26</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">27</div>
+          <div class="band band-dev band-mid"></div>
+          <div class="tags">
+            <div class="tag tag-prerelease">May Pre-release 2</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">28</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">29</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">30</div></div>
+
+        <!-- Week 5: May 31 - Jun 6 -->
+        <div class="cal-day weekend"><div class="day-number">31</div></div>
+        <div class="cal-day outside"><div class="day-number">1</div></div>
+        <div class="cal-day outside"><div class="day-number">2</div></div>
+        <div class="cal-day outside">
+          <div class="day-number">3</div>
+          <div class="tags" style="margin-top:0">
+            <div class="tag tag-prerelease">May Pre-release 3</div>
+          </div>
+        </div>
+        <div class="cal-day outside"><div class="day-number">4</div></div>
+        <div class="cal-day outside"><div class="day-number">5</div></div>
+        <div class="cal-day outside weekend"><div class="day-number">6</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== JUNE ==================== -->
+  <div class="month-section" id="jun">
+    <div class="month-heading">June 2026</div>
+    <div class="cal">
+      <div class="cal-header">
+        <div class="cal-header-cell">Sun</div>
+        <div class="cal-header-cell">Mon</div>
+        <div class="cal-header-cell">Tue</div>
+        <div class="cal-header-cell">Wed</div>
+        <div class="cal-header-cell">Thu</div>
+        <div class="cal-header-cell">Fri</div>
+        <div class="cal-header-cell weekend">Sat</div>
+      </div>
+      <div class="cal-grid">
+        <!-- Week 1: May 31 - Jun 6 -->
+        <div class="cal-day outside weekend"><div class="day-number">31</div></div>
+        <div class="cal-day">
+          <div class="day-number">1</div>
+          <div class="band band-dev band-dev-v1v2 band-span-2 band-start">DEV - V1 &amp; V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">2</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">3</div>
+          <div class="band band-dev band-mid"></div>
+          <div class="tags">
+            <div class="tag tag-prerelease">May Pre-release 3</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">4</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">5</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">6</div></div>
+
+        <!-- Week 2: Jun 7 - 13 -->
+        <div class="cal-day weekend"><div class="day-number">7</div></div>
+        <div class="cal-day">
+          <div class="day-number">8</div>
+          <div class="band band-dev band-dev-v1v2 band-span-2 band-start">DEV - V1 &amp; V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">9</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">10</div>
+          <div class="band band-dev band-mid"></div>
+          <div class="tags">
+            <div class="tag tag-prerelease">May Pre-release 4</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">11</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">12</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">13</div></div>
+
+        <!-- Week 3: Jun 14 - 20 -->
+        <div class="cal-day weekend"><div class="day-number">14</div></div>
+        <div class="cal-day">
+          <div class="day-number">15</div>
+          <div class="band band-dev band-dev-v1v2 band-span-2 band-start">DEV - V1 &amp; V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">16</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">17</div>
+          <div class="band band-dev band-mid"></div>
+          <div class="tags">
+            <div class="tag tag-prerelease">May Pre-release 5</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">18</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">19</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">20</div></div>
+
+        <!-- Week 4: Jun 21 - 27 -->
+        <div class="cal-day weekend"><div class="day-number">21</div></div>
+        <div class="cal-day">
+          <div class="day-number">22</div>
+          <div class="band band-dev band-dev-v1v2 band-span-2 band-start">DEV - V1 &amp; V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">23</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">24</div>
+          <div class="tags" style="margin-top:0">
+            <div class="tag tag-prerelease">May Pre-release 6 (RC)</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">25</div>
+          <div class="band band-endgame band-start">Endgame</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">26</div>
+          <div class="band band-endgame band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">27</div></div>
+
+        <!-- Week 5: Jun 28 - Jul 4 -->
+        <div class="cal-day weekend"><div class="day-number">28</div></div>
+        <div class="cal-day">
+          <div class="day-number">29</div>
+          <div class="band band-endgame band-start">Endgame</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">30</div>
+          <div class="band band-endgame band-mid"></div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">1</div>
+          <div class="band band-endgame band-mid"></div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">2</div>
+          <div class="band band-endgame band-mid"></div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">3</div>
+          <div class="band band-endgame band-end"></div>
+        </div>
+        <div class="cal-day outside weekend"><div class="day-number">4</div></div>
+
+        <!-- Week 6: Jul 5 - 11 -->
+        <div class="cal-day outside weekend"><div class="day-number">5</div></div>
+        <div class="cal-day outside">
+          <div class="day-number">6</div>
+          <div class="band band-planning band-start">Planning</div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">7</div>
+          <div class="band band-planning band-end"></div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">8</div>
+          <div class="tags" style="margin-top:0">
+            <div class="tag tag-release">May Stable Release - Last V1 Stable</div>
+          </div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">9</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">10</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day outside weekend"><div class="day-number">11</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== JULY ==================== -->
+  <div class="month-section" id="jul">
+    <div class="month-heading">July 2026</div>
+    <div class="cal">
+      <div class="cal-header">
+        <div class="cal-header-cell">Sun</div>
+        <div class="cal-header-cell">Mon</div>
+        <div class="cal-header-cell">Tue</div>
+        <div class="cal-header-cell">Wed</div>
+        <div class="cal-header-cell">Thu</div>
+        <div class="cal-header-cell">Fri</div>
+        <div class="cal-header-cell weekend">Sat</div>
+      </div>
+      <div class="cal-grid">
+        <!-- Week 1: Jun 28 - Jul 4 -->
+        <div class="cal-day outside weekend"><div class="day-number">28</div></div>
+        <div class="cal-day outside">
+          <div class="day-number">29</div>
+          <div class="band band-endgame band-start">Endgame</div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">30</div>
+          <div class="band band-endgame band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">1</div>
+          <div class="band band-endgame band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">2</div>
+          <div class="band band-endgame band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">3</div>
+          <div class="band band-endgame band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">4</div></div>
+
+        <!-- Week 2: Jul 5 - 11 -->
+        <div class="cal-day weekend"><div class="day-number">5</div></div>
+        <div class="cal-day">
+          <div class="day-number">6</div>
+          <div class="band band-planning band-start">Planning</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">7</div>
+          <div class="band band-planning band-end"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">8</div>
+          <div class="tags" style="margin-top:0">
+            <div class="tag tag-release">May Stable Release - Last V1 Stable</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">9</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">10</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">11</div></div>
+
+        <!-- Week 3: Jul 12 - 18 -->
+        <div class="cal-day weekend"><div class="day-number">12</div></div>
+        <div class="cal-day">
+          <div class="day-number">13</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">14</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">15</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">16</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">17</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">18</div></div>
+
+        <!-- Week 4: Jul 19 - 25 -->
+        <div class="cal-day weekend"><div class="day-number">19</div></div>
+        <div class="cal-day">
+          <div class="day-number">20</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">21</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">22</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">23</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">24</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">25</div></div>
+
+        <!-- Week 5: Jul 26 - Aug 1 -->
+        <div class="cal-day weekend"><div class="day-number">26</div></div>
+        <div class="cal-day">
+          <div class="day-number">27</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">28</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">29</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">30</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">31</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day outside weekend"><div class="day-number">1</div></div>
+
+        <!-- Week 6: Aug 2 - 8 -->
+        <div class="cal-day outside weekend"><div class="day-number">2</div></div>
+        <div class="cal-day outside">
+          <div class="day-number">3</div>
+          <div class="band band-planning band-start">Planning</div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">4</div>
+          <div class="band band-planning band-end"></div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">5</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">6</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">7</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day outside weekend"><div class="day-number">8</div></div>
+
+        <!-- Week 7: Aug 9 - 15 -->
+        <div class="cal-day outside weekend"><div class="day-number">9</div></div>
+        <div class="cal-day outside">
+          <div class="day-number">10</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">11</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">12</div>
+          <div class="band band-dev band-mid"></div>
+          <div class="tags">
+            <div class="tag tag-prerelease">Aug Pre-release 1 - V2</div>
+          </div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">13</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">14</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day outside weekend"><div class="day-number">15</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== AUGUST ==================== -->
+  <div class="month-section" id="aug">
+    <div class="month-heading">August 2026</div>
+    <div class="cal">
+      <div class="cal-header">
+        <div class="cal-header-cell">Sun</div>
+        <div class="cal-header-cell">Mon</div>
+        <div class="cal-header-cell">Tue</div>
+        <div class="cal-header-cell">Wed</div>
+        <div class="cal-header-cell">Thu</div>
+        <div class="cal-header-cell">Fri</div>
+        <div class="cal-header-cell weekend">Sat</div>
+      </div>
+      <div class="cal-grid">
+        <!-- Week 1: Jul 26 - Aug 1 -->
+        <div class="cal-day outside weekend"><div class="day-number">26</div></div>
+        <div class="cal-day outside"><div class="day-number">27</div></div>
+        <div class="cal-day outside"><div class="day-number">28</div></div>
+        <div class="cal-day outside"><div class="day-number">29</div></div>
+        <div class="cal-day outside"><div class="day-number">30</div></div>
+        <div class="cal-day outside"><div class="day-number">31</div></div>
+        <div class="cal-day weekend"><div class="day-number">1</div></div>
+
+        <!-- Week 2: Aug 2 - 8 -->
+        <div class="cal-day weekend"><div class="day-number">2</div></div>
+        <div class="cal-day">
+          <div class="day-number">3</div>
+          <div class="band band-planning band-start">Planning</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">4</div>
+          <div class="band band-planning band-end"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">5</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">6</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">7</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">8</div></div>
+
+        <!-- Week 3: Aug 9 - 15 -->
+        <div class="cal-day weekend"><div class="day-number">9</div></div>
+        <div class="cal-day">
+          <div class="day-number">10</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">11</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">12</div>
+          <div class="band band-dev band-mid"></div>
+          <div class="tags">
+            <div class="tag tag-prerelease">Aug Pre-release 1 - V2</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">13</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">14</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">15</div></div>
+
+        <!-- Week 4: Aug 16 - 22 -->
+        <div class="cal-day weekend"><div class="day-number">16</div></div>
+        <div class="cal-day">
+          <div class="day-number">17</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">18</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">19</div>
+          <div class="band band-dev band-mid"></div>
+          <div class="tags">
+            <div class="tag tag-prerelease">Aug Pre-release 2 - V2</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">20</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">21</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">22</div></div>
+
+        <!-- Week 5: Aug 23 - 29 -->
+        <div class="cal-day weekend"><div class="day-number">23</div></div>
+        <div class="cal-day">
+          <div class="day-number">24</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">25</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">26</div>
+          <div class="band band-dev band-mid"></div>
+          <div class="tags">
+            <div class="tag tag-prerelease">Aug Pre-release 3 - V2</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">27</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">28</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">29</div></div>
+
+        <!-- Week 6: Aug 30 - Sep 5 -->
+        <div class="cal-day weekend"><div class="day-number">30</div></div>
+        <div class="cal-day">
+          <div class="day-number">31</div>
+          <div class="band band-planning band-start">Planning</div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">1</div>
+          <div class="band band-planning band-end"></div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">2</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">3</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">4</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day outside weekend"><div class="day-number">5</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SEPTEMBER ==================== -->
+  <div class="month-section" id="sep">
+    <div class="month-heading">September 2026</div>
+    <div class="cal">
+      <div class="cal-header">
+        <div class="cal-header-cell">Sun</div>
+        <div class="cal-header-cell">Mon</div>
+        <div class="cal-header-cell">Tue</div>
+        <div class="cal-header-cell">Wed</div>
+        <div class="cal-header-cell">Thu</div>
+        <div class="cal-header-cell">Fri</div>
+        <div class="cal-header-cell weekend">Sat</div>
+      </div>
+      <div class="cal-grid">
+        <!-- Week 1: Aug 30 - Sep 5 -->
+        <div class="cal-day outside weekend"><div class="day-number">30</div></div>
+        <div class="cal-day outside">
+          <div class="day-number">31</div>
+          <div class="band band-planning band-start">Planning</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">1</div>
+          <div class="band band-planning band-end"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">2</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+          <div class="tags">
+            <div class="tag tag-prerelease">Aug Pre-release 4 - V2</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">3</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">4</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">5</div></div>
+
+        <!-- Week 2: Sep 6 - 12 -->
+        <div class="cal-day weekend"><div class="day-number">6</div></div>
+        <div class="cal-day">
+          <div class="day-number">7</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">8</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">9</div>
+          <div class="band band-dev band-mid"></div>
+          <div class="tags">
+            <div class="tag tag-prerelease">Aug Pre-release 5 - V2</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">10</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">11</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">12</div></div>
+
+        <!-- Week 3: Sep 13 - 19 -->
+        <div class="cal-day weekend"><div class="day-number">13</div></div>
+        <div class="cal-day">
+          <div class="day-number">14</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">15</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">16</div>
+          <div class="band band-dev band-mid"></div>
+          <div class="tags">
+            <div class="tag tag-prerelease">Aug Pre-release 6 - V2</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">17</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">18</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">19</div></div>
+
+        <!-- Week 4: Sep 20 - 26 -->
+        <div class="cal-day weekend"><div class="day-number">20</div></div>
+        <div class="cal-day">
+          <div class="day-number">21</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">22</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">23</div>
+          <div class="band band-dev band-mid"></div>
+          <div class="tags">
+            <div class="tag tag-prerelease">Aug Pre-release 7 - V2</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">24</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">25</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">26</div></div>
+
+        <!-- Week 5: Sep 27 - Oct 3 -->
+        <div class="cal-day weekend"><div class="day-number">27</div></div>
+        <div class="cal-day">
+          <div class="day-number">28</div>
+          <div class="band band-planning band-start">Planning</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">29</div>
+          <div class="band band-planning band-end"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">30</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+          <div class="tags">
+            <div class="tag tag-prerelease">Aug Pre-release 8 - V2</div>
+          </div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">1</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">2</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day outside weekend"><div class="day-number">3</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== OCTOBER ==================== -->
+  <div class="month-section" id="oct">
+    <div class="month-heading">October 2026</div>
+    <div class="cal">
+      <div class="cal-header">
+        <div class="cal-header-cell">Sun</div>
+        <div class="cal-header-cell">Mon</div>
+        <div class="cal-header-cell">Tue</div>
+        <div class="cal-header-cell">Wed</div>
+        <div class="cal-header-cell">Thu</div>
+        <div class="cal-header-cell">Fri</div>
+        <div class="cal-header-cell weekend">Sat</div>
+      </div>
+      <div class="cal-grid">
+        <!-- Week 1: Sep 27 - Oct 3 -->
+        <div class="cal-day outside weekend"><div class="day-number">27</div></div>
+        <div class="cal-day outside">
+          <div class="day-number">28</div>
+          <div class="band band-planning band-start">Planning</div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">29</div>
+          <div class="band band-planning band-end"></div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">30</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">1</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">2</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">3</div></div>
+
+        <!-- Week 2: Oct 4 - 10 -->
+        <div class="cal-day weekend"><div class="day-number">4</div></div>
+        <div class="cal-day">
+          <div class="day-number">5</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">6</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">7</div>
+          <div class="band band-dev band-mid"></div>
+          <div class="tags">
+            <div class="tag tag-prerelease">Aug Pre-release 9 - V2</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">8</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">9</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">10</div></div>
+
+        <!-- Week 3: Oct 11 - 17 -->
+        <div class="cal-day weekend"><div class="day-number">11</div></div>
+        <div class="cal-day">
+          <div class="day-number">12</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">13</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">14</div>
+          <div class="band band-dev band-mid"></div>
+          <div class="tags">
+            <div class="tag tag-prerelease">Aug Pre-release 10 - V2</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">15</div>
+          <div class="band band-dev band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">16</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">17</div></div>
+
+        <!-- Week 4: Oct 18 - 24 -->
+        <div class="cal-day weekend"><div class="day-number">18</div></div>
+        <div class="cal-day">
+          <div class="day-number">19</div>
+          <div class="band band-dev band-start">DEV - V2</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">20</div>
+          <div class="band band-dev band-end"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">21</div>
+          <div class="tags" style="margin-top:0">
+            <div class="tag tag-prerelease">Aug Pre-release 11 (RC) - V2</div>
+          </div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">22</div>
+          <div class="band band-endgame band-start">Endgame</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">23</div>
+          <div class="band band-endgame band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">24</div></div>
+
+        <!-- Week 5: Oct 25 - 31 -->
+        <div class="cal-day weekend"><div class="day-number">25</div></div>
+        <div class="cal-day">
+          <div class="day-number">26</div>
+          <div class="band band-endgame band-start">Endgame</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">27</div>
+          <div class="band band-endgame band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">28</div>
+          <div class="band band-endgame band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">29</div>
+          <div class="band band-endgame band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">30</div>
+          <div class="band band-endgame band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">31</div></div>
+
+        <!-- Week 6: Nov 1 - 7 -->
+        <div class="cal-day outside weekend"><div class="day-number">1</div></div>
+        <div class="cal-day outside">
+          <div class="day-number">2</div>
+          <div class="band band-endgame band-start">Endgame</div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">3</div>
+          <div class="band band-endgame band-mid"></div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">4</div>
+          <div class="band band-endgame band-mid"></div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">5</div>
+          <div class="band band-endgame band-mid"></div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">6</div>
+          <div class="band band-endgame band-end"></div>
+        </div>
+        <div class="cal-day outside weekend"><div class="day-number">7</div></div>
+
+        <!-- Week 7: Nov 8 - 14 -->
+        <div class="cal-day outside weekend"><div class="day-number">8</div></div>
+        <div class="cal-day outside">
+          <div class="day-number">9</div>
+          <div class="band band-endgame band-start">Endgame</div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">10</div>
+          <div class="band band-endgame band-end"></div>
+        </div>
+        <div class="cal-day outside">
+          <div class="day-number">11</div>
+          <div class="tags" style="margin-top:0">
+            <div class="tag tag-release">Aug Stable Release - V2</div>
+          </div>
+        </div>
+        <div class="cal-day outside"><div class="day-number">12</div></div>
+        <div class="cal-day outside"><div class="day-number">13</div></div>
+        <div class="cal-day outside weekend"><div class="day-number">14</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== NOVEMBER ==================== -->
+  <div class="month-section" id="nov">
+    <div class="month-heading">November 2026</div>
+    <div class="cal">
+      <div class="cal-header">
+        <div class="cal-header-cell">Sun</div>
+        <div class="cal-header-cell">Mon</div>
+        <div class="cal-header-cell">Tue</div>
+        <div class="cal-header-cell">Wed</div>
+        <div class="cal-header-cell">Thu</div>
+        <div class="cal-header-cell">Fri</div>
+        <div class="cal-header-cell weekend">Sat</div>
+      </div>
+      <div class="cal-grid">
+        <!-- Week 1: Nov 1 - 7 -->
+        <div class="cal-day weekend"><div class="day-number">1</div></div>
+        <div class="cal-day">
+          <div class="day-number">2</div>
+          <div class="band band-endgame band-start">Endgame</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">3</div>
+          <div class="band band-endgame band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">4</div>
+          <div class="band band-endgame band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">5</div>
+          <div class="band band-endgame band-mid"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">6</div>
+          <div class="band band-endgame band-end"></div>
+        </div>
+        <div class="cal-day weekend"><div class="day-number">7</div></div>
+
+        <!-- Week 2: Nov 8 - 14 -->
+        <div class="cal-day weekend"><div class="day-number">8</div></div>
+        <div class="cal-day">
+          <div class="day-number">9</div>
+          <div class="band band-endgame band-start">Endgame</div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">10</div>
+          <div class="band band-endgame band-end"></div>
+        </div>
+        <div class="cal-day">
+          <div class="day-number">11</div>
+          <div class="tags" style="margin-top:0">
+            <div class="tag tag-release">Aug Stable Release - V2</div>
+          </div>
+        </div>
+        <div class="cal-day"><div class="day-number">12</div></div>
+        <div class="cal-day"><div class="day-number">13</div></div>
+        <div class="cal-day weekend"><div class="day-number">14</div></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function() {
+  const displayMonths = [
+    { year: 2026, monthIndex: 11 },
+    { year: 2027, monthIndex: 0 },
+    { year: 2027, monthIndex: 1 },
+    { year: 2027, monthIndex: 2 }
+  ];
+  const events = new Map();
+  const phases = [
+    { start: '2026-12-03', end: '2027-01-20', label: 'Dev', className: 'dev' },
+    { start: '2027-01-21', end: '2027-02-02', label: 'Endgame', className: 'endgame' },
+    { start: '2027-02-04', end: '2027-02-17', label: 'Dev', className: 'dev' },
+    { start: '2027-02-18', end: '2027-03-02', label: 'Endgame', className: 'endgame' },
+    { start: '2027-03-04', end: '2027-03-31', label: 'Dev', className: 'dev' }
+  ];
+  const secondaryPhases = [];
+  const holidays = [];
+
+  function dateKey(date) {
+    return date.toISOString().slice(0, 10);
+  }
+
+  function parseIsoDate(isoDate) {
+    const [y, m, d] = isoDate.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  function addEvent(date, label, className) {
+    const key = dateKey(date);
+    const dayEvents = events.get(key) || [];
+    const displayLabel = /release/i.test(label) || /Code Freeze/i.test(label) || /SNAP$/i.test(label)
+      ? `${label} 10AM`
+      : label;
+    dayEvents.push({ label: displayLabel, className });
+    events.set(key, dayEvents);
+  }
+
+  const milestoneEvents = [
+    { date: '2026-12-02', label: 'Stable Release', className: 'release' },
+    { date: '2026-12-02', label: 'Pre-release 1', className: 'prerelease' },
+    { date: '2026-12-09', label: 'Pre-release 2', className: 'prerelease' },
+    { date: '2026-12-16', label: 'Pre-release 3', className: 'prerelease' },
+    { date: '2027-01-06', label: 'Pre-release 4', className: 'prerelease' },
+    { date: '2027-01-13', label: 'Pre-release 5', className: 'prerelease' },
+    { date: '2027-01-20', label: 'Pre-release 6', className: 'prerelease' },
+    { date: '2027-02-03', label: 'Stable Release', className: 'release' },
+    { date: '2027-02-03', label: 'Pre-release 1', className: 'prerelease' },
+    { date: '2027-02-10', label: 'Pre-release 2', className: 'prerelease' },
+    { date: '2027-02-17', label: 'Pre-release 3', className: 'prerelease' },
+    { date: '2027-03-03', label: 'Stable Release', className: 'release' },
+    { date: '2027-03-03', label: 'Pre-release 1', className: 'prerelease' },
+    { date: '2027-03-10', label: 'Pre-release 2', className: 'prerelease' },
+    { date: '2027-03-17', label: 'Pre-release 3', className: 'prerelease' },
+    { date: '2027-03-24', label: 'Pre-release 4', className: 'prerelease' }
+  ];
+
+  milestoneEvents.forEach(event => addEvent(parseIsoDate(event.date), event.label, event.className));
+
+  function isInEndgame(date) {
+    const key = dateKey(date);
+    return phases.some(phase => phase.className === 'endgame' && key >= phase.start && key <= phase.end);
+  }
+
+  for (let date = new Date(2026, 11, 4); date <= new Date(2027, 2, 26); date.setDate(date.getDate() + 1)) {
+    if (date.getDay() === 5 && !isInEndgame(date)) {
+      addEvent(date, 'Code Freeze', 'freeze');
+      addEvent(date, 'C#DK/C# SNAP', 'snapping');
+    }
+  }
+
+  function phaseFor(date) {
+    const key = dateKey(date);
+    return phases.find(phase => key >= phase.start && key <= phase.end);
+  }
+
+  function holidayFor(date) {
+    const key = dateKey(date);
+    return holidays.find(holiday => key >= holiday.start && key <= holiday.end);
+  }
+
+  function secondaryPhaseFor(date) {
+    const key = dateKey(date);
+    return secondaryPhases.find(phase => key >= phase.start && key <= phase.end);
+  }
+
+  function renderPhase(date, phase) {
+    if (!phase || date.getDay() === 0 || date.getDay() === 6) return '';
+    const previousDate = new Date(date);
+    previousDate.setDate(date.getDate() - 1);
+    const nextDate = new Date(date);
+    nextDate.setDate(date.getDate() + 1);
+    const startsBand = dateKey(date) === phase.start || date.getDay() === 1 || phaseFor(previousDate) !== phase;
+    const endsBand = dateKey(date) === phase.end || date.getDay() === 5 || phaseFor(nextDate) !== phase;
+    const position = startsBand ? 'band-start' : endsBand ? 'band-end' : 'band-mid';
+    const label = startsBand ? phase.label : '';
+    return `<div class="band band-${phase.className} ${position}">${label}</div>`;
+  }
+
+  function renderHoliday(date, holiday) {
+    if (!holiday) return '';
+    const key = dateKey(date);
+    const position = key === holiday.start ? 'band-start' : 'band-end';
+    const label = key === holiday.start ? holiday.label : '';
+    return `<div class="band band-${holiday.className} ${position}">${label}</div>`;
+  }
+
+  function renderSecondaryPhase(date, phase) {
+    if (!phase || date.getDay() === 0 || date.getDay() === 6) return '';
+    const key = dateKey(date);
+    const position = key === phase.start ? 'band-start' : 'band-end';
+    const label = key === phase.start ? phase.label : '';
+    return `<div class="band band-${phase.className} band-secondary ${position}">${label}</div>`;
+  }
+
+  function renderMonth(monthSpec) {
+    const { year, monthIndex } = monthSpec;
+    const firstDay = new Date(year, monthIndex, 1);
+    const lastDay = new Date(year, monthIndex + 1, 0);
+    const gridStart = new Date(year, monthIndex, 1 - firstDay.getDay());
+    const gridEnd = new Date(year, monthIndex, lastDay.getDate() + (6 - lastDay.getDay()));
+    const monthName = firstDay.toLocaleString('en-US', { month: 'long' });
+    const cells = [];
+
+    for (let date = new Date(gridStart); date <= gridEnd; date.setDate(date.getDate() + 1)) {
+      const classes = ['cal-day'];
+      if (date.getMonth() !== monthIndex) classes.push('outside');
+      if (date.getDay() === 0 || date.getDay() === 6) classes.push('weekend');
+      const phase = phaseFor(date);
+      const secondaryPhase = secondaryPhaseFor(date);
+      const holiday = holidayFor(date);
+      const dayEvents = events.get(dateKey(date)) || [];
+      const tags = dayEvents.length
+        ? `<div class="tags"${holiday ? ' style="margin-top:60px"' : phase ? '' : ' style="margin-top:0"'}>${dayEvents.map(event => `<div class="tag tag-${event.className}">${event.label}</div>`).join('')}</div>`
+        : '';
+      cells.push(`<div class="${classes.join(' ')}"><div class="day-number">${date.getDate()}</div>${renderPhase(date, phase)}${renderSecondaryPhase(date, secondaryPhase)}${renderHoliday(date, holiday)}${tags}</div>`);
+    }
+
+    return `
+      <div class="month-section" id="${year}-${String(monthIndex + 1).padStart(2, '0')}" data-year="${year}" data-month="${monthIndex}">
+        <div class="month-heading">${monthName} ${year}</div>
+        <div class="cal">
+          <div class="cal-header">
+            ${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day, index) => `<div class="cal-header-cell${index === 0 || index === 6 ? ' weekend' : ''}">${day}</div>`).join('')}
+          </div>
+          <div class="cal-grid">${cells.join('')}</div>
+        </div>
+      </div>`;
+  }
+
+  document.querySelectorAll('.month-section').forEach(section => section.remove());
+  const script = document.currentScript;
+  script.insertAdjacentHTML('beforebegin', displayMonths.map(renderMonth).join(''));
+  script.insertAdjacentHTML('beforebegin', `
+    <div class="legend">
+      <div class="legend-item"><span class="legend-swatch sw-release"></span>Release</div>
+      <div class="legend-item"><span class="legend-swatch sw-prerelease"></span>Pre-release</div>
+      <div class="legend-item"><span class="legend-swatch sw-snapping"></span>C#DK/C# SNAP</div>
+      <div class="legend-item"><span class="legend-swatch sw-dev"></span>Dev</div>
+      <div class="legend-item"><span class="legend-swatch sw-endgame"></span>Endgame</div>
+      <div class="legend-item"><span class="legend-swatch sw-freeze"></span>Code Freeze</div>
+    </div>`);
+
+  const now = new Date();
+  const currentSection = document.getElementById(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
+  if (currentSection) {
+    currentSection.querySelectorAll('.cal-day:not(.outside)').forEach(cell => {
+      if (Number(cell.querySelector('.day-number').textContent) === now.getDate()) cell.classList.add('today');
+    });
+  }
+})();
+</script>
+</body>
+</html>
