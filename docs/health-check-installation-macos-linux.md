@@ -5,6 +5,23 @@ C# Doctor checks the SDK and runtimes that C# Dev Kit needs. It can install requ
 ## Do this
 
 1. Run **C#: Check health with C# Doctor**.
+2. Review the proposed repair, then select **Install latest SDK** or its prerelease variant to consent.
+3. Let C# Doctor complete the managed installation, or follow the manual recovery guidance for your selected .NET host.
+4. Select **Recheck**. Use **Reload Window** if C# Doctor requests it.
+
+[Review the shared SDK, runtime, and consent rules](health-check-installation.md).
+
+C# Doctor uses a compatible .NET host selected by the CLI for the workspace. It modifies an installation only after you consent and only when dotnetup is authorized to manage it. If a package manager, version manager, explicit path, or other user-controlled installation selects `dotnet`, repair it with its owning tool, select a compatible installation, or clear an invalid explicit path override. C# Doctor leaves external package managers, version managers, and their installation roots untouched.
+
+## Understand dotnetup-managed repair
+
+For a new installation or a provider-default installation on macOS or Linux, **Install latest SDK** or its prerelease variant installs or migrates the matching SDK and runtime channels into dotnetup's canonical per-user root. Dotnetup owns its marked supported-shell profile block, the managed `dotnet` and `DOTNET_ROOT` values in that block, and its own `PATH` entry.
+
+C# Dev Kit uses the verified host immediately after repair. Existing terminals and other running applications keep their previous environment until you restart them. Fresh supported shells use the canonical dotnetup installation.
+
+An existing qualifying installation in a noncanonical persisted root remains available only to C# Dev Kit. C# Doctor does not implicitly migrate it or modify your shell profile. Explicit Visual Studio Code .NET path overrides and `global.json` remain authoritative in either case.
+
+To reverse dotnetup's shell integration, run `dotnetup env clear`. This is the official reversal operation: it removes dotnetup's managed environment configuration but does not uninstall SDKs or runtimes.
 2. Select the installation or repair action shown for the blocked requirement.
 3. Let C# Doctor complete the managed installation, authorize an eligible Linux system SDK installation when prompted, or follow the manual recovery guidance for your selected .NET host.
 4. Select **Recheck**. A Linux system SDK installation rechecks without reloading by default; use **Reload Window** only if C# Doctor requests it.
@@ -49,24 +66,7 @@ C# Doctor uses a compatible .NET host selected by the CLI for the workspace. It 
 
 **We require:** A new shell must be able to find the intended `dotnet` host and select a compatible SDK from the workspace.
 
-After C# Doctor successfully installs and verifies a tooling SDK, it can configure your login shell when the newly installed SDK's canonical root matches the default root reported by `dotnetup`. C# Dev Kit asks the selected `dotnetup` CLI to run `env set shell --shell <shell>` for the detected login shell (`bash`, `zsh`, `fish`, or `pwsh`). This preserves your existing `dotnetup`-on-`PATH` preference. The SDK installation remains available if shell configuration is not supported or fails.
-
-Shell configuration is not attempted for Windows, runtime-only installs, SDKs already present in the inventory, or discovery and recheck. If the login shell is unknown or unavailable, or the SDK uses a custom non-default root, C# Doctor keeps the verified SDK and provides manual shell configuration guidance instead. A configuration failure is reported as an operation failure; selecting **Retry** in the same extension session resumes configuration without reinstalling the SDK. After restarting the extension, follow the manual instructions rather than expecting the SDK to be installed again.
-
-For a manual Bash or Zsh setup, run the command for your login shell with the currently available `dotnetup` executable (use its full path if it is not on `PATH`):
-
-```sh
-dotnetup env set shell --shell bash
-```
-
-For Zsh, use `--shell zsh` instead. To inspect the current configuration, run `dotnetup env show`.
-
-The managed shell profile references the exact `dotnetup` executable used to configure it. If that executable is moved or removed—for example, after an extension update—rerun `env set shell` with the currently available `dotnetup` executable to update the profile.
-
-> [!NOTE]
-> `dotnetup sdk install --set-default-install` currently does not configure your shell environment. Use `dotnetup env set shell` for shell setup; C# Dev Kit does not execute generated shell code or change its process environment.
-
-Profile changes do not refresh an already-running terminal or GUI-launched VS Code. Open a new shell and verify `command -v dotnet`, `dotnet --info`, and `DOTNET_ROOT`; if VS Code still uses the old environment, relaunch it from the corrected environment.
+**Fix it:** After a dotnetup-managed repair, restart existing terminals and applications. In a fresh supported shell, inspect `which dotnet` and `dotnet --info`; the shell should select the canonical dotnetup installation. If a user-controlled installation should win `PATH`, manage it with its owning tool instead of editing dotnetup's marked profile block.
 
 **Verify:** Select **Recheck** and reload if requested. If needed, restart VS Code from the corrected shell environment.
 
