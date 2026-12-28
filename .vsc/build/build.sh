@@ -5,8 +5,7 @@ ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 OUTPUT_DIR="$ROOT_DIR/.vsc/build/out"
 OUTPUT_OVERRIDE="$(printenv VSC_BUILD_OUTPUT_DIR || true)"
 if [[ -n "$OUTPUT_OVERRIDE" ]]; then OUTPUT_DIR="$OUTPUT_OVERRIDE"; fi
-MODE="--auto"
-if [[ $# -gt 0 ]]; then MODE="$1"; fi
+MODE="${1:---auto}"
 mkdir -p "$OUTPUT_DIR"
 
 die() { printf 'build: error: %s\n' "$*" >&2; exit 2; }
@@ -14,6 +13,16 @@ find_first() {
   find "$ROOT_DIR" -type d \( -name .git -o -name node_modules -o -name out -o -name bin -o -name obj \) -prune -o \
     -type f -name "$1" -print -quit
 }
+
+dotnet_target() {
+  local target
+  target="$(find_first '*.slnx')"
+  [[ -n "$target" ]] || target="$(find_first '*.sln')"
+  [[ -n "$target" ]] || target="$(find_first '*.csproj')"
+  printf '%s' "$target"
+}
+
+rust_target() { find_first 'Cargo.toml'; }
 
 check_tools() {
   command -v git >/dev/null 2>&1 || die "git is required"
@@ -38,9 +47,7 @@ check_tools() {
 build_dotnet() {
   command -v dotnet >/dev/null 2>&1 || die ".NET SDK is required"
   local target
-  target="$(find_first '*.slnx')"
-  [[ -n "$target" ]] || target="$(find_first '*.sln')"
-  [[ -n "$target" ]] || target="$(find_first '*.csproj')"
+  target="$(dotnet_target)"
   [[ -n "$target" ]] || die "no .slnx, .sln, or .csproj manifest found"
   local configuration
   configuration="$(printenv CONFIGURATION || true)"
@@ -51,7 +58,7 @@ build_dotnet() {
 build_rust() {
   command -v cargo >/dev/null 2>&1 || die "Rust/Cargo is required"
   local target
-  target="$(find_first 'Cargo.toml')"
+  target="$(rust_target)"
   [[ -n "$target" ]] || die "no Cargo.toml manifest found"
   cargo build --manifest-path "$target" --release --target-dir "$OUTPUT_DIR/rust"
 }
@@ -72,20 +79,31 @@ run_node_tests() {
   npm --prefix "$ROOT_DIR" test
 }
 
+build_all() {
+  local dotnet_manifest rust_manifest
+  dotnet_manifest="$(dotnet_target)"
+  rust_manifest="$(rust_target)"
+  [[ -n "$dotnet_manifest" ]] || die "--all requires a .NET .slnx, .sln, or .csproj"
+  [[ -n "$rust_manifest" ]] || die "--all requires a Cargo.toml"
+  build_dotnet
+  build_rust
+}
+
 case "$MODE" in
   --check) check_tools ;;
   --dotnet) build_dotnet ;;
   --rust) build_rust ;;
   --node) build_node ;;
   --node-test) run_node_tests ;;
+  --all) build_all ;;
   --auto)
-    if [[ -n "$(find_first '*.slnx')" || -n "$(find_first '*.sln')" || -n "$(find_first '*.csproj')" ]]; then
+    if [[ -n "$(dotnet_target)" ]]; then
       build_dotnet
-    elif [[ -n "$(find_first 'Cargo.toml')" ]]; then
+    elif [[ -n "$(rust_target)" ]]; then
       build_rust
     else
       build_node
     fi
     ;;
-  *) die "usage: $0 [--auto|--check|--dotnet|--rust|--node|--node-test]" ;;
+  *) die "usage: $0 [--auto|--check|--dotnet|--rust|--node|--node-test|--all]" ;;
 esac
