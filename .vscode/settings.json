@@ -1,0 +1,6 @@
+{
+  "editor.formatOnSave": true,
+  "files.eol": "\n",
+  "terminal.integrated.defaultProfile.linux": "bash",
+  "dotnet.defaultSolution": ""
+}
