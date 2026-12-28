@@ -275,3 +275,75 @@ For the actual macOS SDK downloads, Microsoft publishes separate x64 and ARM64 p
 Would you like me to implement a native `.vsc/installers/macos` subsystem with separate Intel and Apple Silicon installation paths, SDK verification, and integration with `.vsc/build`?
 
 
+I’ll treat “Genetic” as **“Generate”**. The implementation scope is:
+
+1. Add macOS .NET SDK installer support with separate Intel x64 and Apple Silicon ARM64 handling.
+2. Integrate SDK detection and verification with `.vsc/build`.
+3. Generate the .NET and Rust project manifests: `.slnx`, `.sln`, `.csproj`, and `Cargo.toml`.
+4. Keep the generated projects minimal and buildable, with explicit build targets rather than pretending the repository already contains application code.
+
+The current `main` branch has an important naming collision: the root file named `slnx` contains the macOS Installer Distribution XML, not a Visual Studio solution. I’ll preserve that installer definition as an installer asset and avoid overwriting it with a solution file. The repository also already contains Rust source files, so the Cargo manifest should describe that code rather than introduce an unrelated sample project.
+
+The scaffold is now prepared on a separate feature branch, including both solution formats, a .NET 11 CLI project, a Rust build-bridge crate, and a native-architecture macOS installer script. I’m checking the branch reference before finalizing the commit; I have not changed `main`.
+
+Committed to feature branch
+
+**Repository:** [auraecosystem/Vsc](https://github.com/auraecosystem/Vsc?utm_source=chatgpt.com)
+
+**Branch:** `agent/vsc-native-macos-dotnet-and-build-manifests`
+
+**Commit:** [`7652d05`](https://github.com/auraecosystem/Vsc/commit/7652d05a5e39986db5ed3d968998fbd305b067f7?utm_source=chatgpt.com)
+
+### **Files added and updated**
+
+| Component                                 | Implementation                     |
+| ----------------------------------------- | ---------------------------------- |
+| `Vsc.slnx`                                | Modern XML solution                |
+| `Vsc.sln`                                 | Traditional Visual Studio solution |
+| `src/dotnet/Vsc.Build.csproj`             | .NET 11 executable project         |
+| `src/dotnet/Program.cs`                   | C# build CLI                       |
+| `Cargo.toml`                              | Rust crate manifest                |
+| `global.json`                             | Pins .NET SDK 11.0.101             |
+| `.vsc/installers/macos/install-dotnet.sh` | Native macOS SDK installer         |
+| `.vsc/build/build.sh`                     | Adds combined `--all` build mode   |
+
+### **Architecture handling**
+
+- Intel Mac → `x64`
+- Apple Silicon → native `arm64`
+- Rosetta shell on Apple Silicon → detects the ARM64 host.
+- Optional architecture override through `DOTNET_ARCH`.
+
+Microsoft provides separate ARM64 and x64 SDK installers, and recommends ARM64 for Apple Silicon.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://learn.microsoft.com\&sz=32)
+
+Microsoft Learn+1
+
+
+
+The old root `slnx` installer XML was preserved under `.vsc/installers/macos/archive/` rather than discarded. The new root `Vsc.slnx` is a genuine solution file.
+
+### **Build commands**
+
+```bash
+# Check toolchains
+bash .vsc/build/build.sh --check
+
+# Build .NET
+bash .vsc/build/build.sh --dotnet
+
+# Build Rust
+bash .vsc/build/build.sh --rust
+
+# Build both
+bash .vsc/build/build.sh --all
+
+# Install .NET on macOS
+bash .vsc/installers/macos/install-dotnet.sh
+```
+
+**Validation status:** All expected files were verified on the feature branch. Actual .NET and Rust compilation remains unverified because the execution environment does not have `dotnet`, `cargo`, or `rustc` installed.
+
+`main` remains untouched, and no pull request or merge has been created.
+
