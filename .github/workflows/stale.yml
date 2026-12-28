@@ -14,7 +14,7 @@ jobs:
     env:
       LABEL_OWNER_MAPPING_JSON: >
         {
-          "area-debugging": "@wardengnaw",
+          "area-dotnet-debugging": "@wardengnaw",
           "area-extensionmanagement": "@aarnott",
           "area-identity": "@andreytretyak",
           "area-nuget": "@kartheekp-ms",
@@ -32,25 +32,25 @@ jobs:
         }
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v2
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
     - name: Comment on stale issues
       run: |
         LABEL_OWNER_MAPPING=$(echo "${LABEL_OWNER_MAPPING_JSON}")
         STALE_DATE=$(date -d '14 days ago' +%Y-%m-%d)
         QUERY="repo:microsoft/vscode-dotnettools+is:open+is:issue+updated:<${STALE_DATE}+-label:enhancement+-label:needs-more-info"
-        ISSUES=$(gh api search/issues?q="${QUERY}" --paginate --jq '.items[] | {number: .number, labels: [.labels[].name], assignees: [.assignees[].login]}')        
+        ISSUES=$(gh api search/issues?q="${QUERY}" --paginate --jq '.items[] | {number: .number, labels: [.labels[].name], assignees: [.assignees[].login // ""]} | select(.assignees != null)')        
         
         # Process each issue
         echo "${ISSUES}" | jq -c '.' | while read -r issue; do
           issue_number=$(echo "$issue" | jq '.number')
-          ASSIGNEES=$(echo "$issue" | jq -r '.assignees[].login')
+          ASSIGNEES=$(echo "$issue" | jq -r '.assignees')
           
           # Initialize TAGGED_OWNERS
           TAGGED_OWNERS=""
           
           # Check if there are any assignees
-          if [[ ! -z "$ASSIGNEES" ]]; then
+          if [[ "$ASSIGNEES" != "[]" ]]; then
             for assignee in $ASSIGNEES; do
               TAGGED_OWNERS="$TAGGED_OWNERS @$assignee"
             done
@@ -61,7 +61,7 @@ jobs:
               OWNER=$(echo $LABEL_OWNER_MAPPING | jq -r ".[\"$label\"] // empty")
               if [ ! -z "$OWNER" ]; then
                 # Add the found owner to the list of owners to be tagged
-                TAGGED_OWNERS="$TAGGED_OWNERS $OWNER"
+                TAGGED_OWNERS="$TAGGED_OWNERS @$OWNER"
               fi
             done
             if [ -z "$TAGGED_OWNERS" ]; then
@@ -75,7 +75,12 @@ jobs:
           
           # Comment on the issue and tag the collected owners
           COMMENT="This issue has been marked as stale after 14 days of inactivity. $TAGGED_OWNERS, could you please take a look?"
+          COMMENT=$(echo $COMMENT | sed 's/ @/@/g') # Remove extra space before '@'
           gh issue comment $issue_number --body "$COMMENT"
+          
+          # Add a delay to stay within API rate limits
+          sleep 1
         done
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+

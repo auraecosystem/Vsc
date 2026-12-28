@@ -1,7 +1,7 @@
 name: 💡 Feature Request
 description: Suggest a feature
-title: "[SUGGESTION] <title>"
 labels: [enhancement]
+type: Feature
 body:
 - type: textarea
   attributes:

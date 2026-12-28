@@ -15,17 +15,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
-        
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - name: Close Stale Issues with Needs More Info Label and Comment
-        uses: actions/github-script@v6
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{secrets.GITHUB_TOKEN}}
           script: |
             const labelName = 'needs-more-info';
+            const excludedLabel = 'enhancement';
             const staleDays = 14;
-            const closingComment = "This issue has been automatically closed due to inactivity from original bug filer and having the 'needs-more-info' label for more than 14 days. If the issue still persists, please reopen the issue with the requested information.";
+            const closingComment = "This issue has been automatically closed due to inactivity and having the 'needs-more-info' label for more than 14 days. If the issue still persists, please reopen the issue with the requested information.";
             const currentDate = new Date();
+            const staleDaysInMilliseconds = staleDays * 24 * 60 * 60 * 1000;
+
+            // Fetch all open issues with 'needs-more-info' label
             const issues = await github.paginate(github.rest.issues.listForRepo, {
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -34,9 +38,15 @@ jobs:
             });
 
             for (const issue of issues) {
+              // Skip if the issue has 'enhancement' label
+              const labels = issue.labels.map(label => label.name);
+              if (labels.includes(excludedLabel)) {
+                continue;
+              }
+
               let labelAddedDate = null;
 
-              // Fetch events to find when the label was added
+              // Fetch events for the issue to find when the label was added
               const events = await github.paginate(github.rest.issues.listEvents, {
                 owner: context.repo.owner,
                 repo: context.repo.repo,
@@ -52,11 +62,31 @@ jobs:
               }
 
               if (labelAddedDate) {
-                const diffTime = Math.abs(currentDate - labelAddedDate);
+                const issueUpdatedDate = new Date(issue.updated_at);
+                const labelAddedTime = labelAddedDate.getTime();
+                const issueUpdatedTime = issueUpdatedDate.getTime();
+                const diffTime = currentDate.getTime() - labelAddedTime;
                 const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
-                if (diffDays > staleDays) {
-                  console.log(`Issue #${issue.number} can be closed with a comment as it has had the '${labelName}' label for more than ${staleDays} days.`);
+                // Check if the issue was not updated after the label was added and if it has been more than 'staleDays' since the label was added
+                if (issueUpdatedTime <= labelAddedTime && diffDays > staleDays) {
+                  // Post a closing comment before closing the issue
+                  await github.rest.issues.createComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: issue.number,
+                    body: closingComment,
+                  });
+
+                  // Close the issue
+                  await github.rest.issues.update({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: issue.number,
+                    state: 'closed',
+                  });
+
+                  console.log(`Issue #${issue.number} has been closed with a comment as it has had the '${labelName}' label for more than ${staleDays} days and was not updated since the label was applied.`);
                 }
               }
             }
