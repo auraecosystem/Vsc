@@ -1,0 +1,59 @@
+name: Dev Container Build
+
+on:
+  push:
+    branches:
+      - main
+      - agent/vsc-devcontainer-dotnet11-node22
+    paths:
+      - ".devcontainer/**"
+      - ".vscode/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/devcontainer-build.yml"
+  pull_request:
+    paths:
+      - ".devcontainer/**"
+      - ".vscode/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/devcontainer-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devcontainer-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and smoke-test development image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build development image
+        run: |
+          docker build \
+            --pull \
+            --file .devcontainer/Dockerfile \
+            --tag vsc-devcontainer:ci \
+            .
+
+      - name: Verify .NET and Node.js toolchains
+        run: |
+          docker run --rm vsc-devcontainer:ci dotnet --version
+          docker run --rm vsc-devcontainer:ci node --version
+          docker run --rm vsc-devcontainer:ci npm --version
+          docker run --rm vsc-devcontainer:ci git --version
+
+      - name: Install Node.js tooling and run tests
+        run: |
+          docker run --rm \
+            --volume "${{ github.workspace }}:/workspaces/Vsc" \
+            --workdir /workspaces/Vsc \
+            vsc-devcontainer:ci \
+            bash -lc "npm ci && npm test"
