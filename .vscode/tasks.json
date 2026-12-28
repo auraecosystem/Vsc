@@ -1,0 +1,59 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build: Check Environment",
+      "type": "shell",
+      "command": "bash",
+      "args": ["${workspaceFolder}/.vsc/build/build.sh", "--check"],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "Build: .NET",
+      "type": "shell",
+      "command": "bash",
+      "args": ["${workspaceFolder}/.vsc/build/build.sh", "--dotnet"],
+      "problemMatcher": ["$msCompile"],
+      "group": "build",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "Build: Rust",
+      "type": "shell",
+      "command": "bash",
+      "args": ["${workspaceFolder}/.vsc/build/build.sh", "--rust"],
+      "problemMatcher": ["$rustc"],
+      "group": "build",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "Build: All",
+      "type": "shell",
+      "command": "bash",
+      "args": ["${workspaceFolder}/.vsc/build/build.sh", "--all"],
+      "problemMatcher": ["$msCompile", "$rustc"],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    }
+  ]
+}
