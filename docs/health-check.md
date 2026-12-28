@@ -77,10 +77,10 @@ To investigate, click the Doctor status bar item or run **C#: Check health with 
 
 | Stage | What C# Dev Kit checks |
 |---|---|
-| **Tooling Requirements** | A compatible C# extension is available when required, and a supported .NET SDK can be selected and is compatible with the workspace's `global.json`. |
+| **Tooling Requirements** | A compatible C# extension is available when required, a supported .NET SDK can be selected and is compatible with the workspace's `global.json`, and any required PATH/.NET root correction is complete. |
 | **Restore NuGet Packages** | NuGet restore completed sufficiently for project evaluation. |
 | **Detect Project Configuration** | C# Dev Kit evaluated the projects and identified their target frameworks. |
-| **Project Runtime Requirements** | The .NET and ASP.NET Core runtimes needed to run, debug, or test the evaluated projects are available. |
+| **Project Runtime Requirements** | The exact runtime families and bands needed to run, debug, or test the evaluated projects are available. |
 
 A red **Failed** state blocks that requirement and may block a later stage. An amber **Needs attention** state means C# Dev Kit has usable project information, but part of the workspace is degraded. Missing required project runtimes block runtime readiness until all reported .NET and ASP.NET Core runtime bands are installed.
 
@@ -90,7 +90,9 @@ C# Doctor summarizes completed stages and keeps the next recovery action focused
 
 For tooling requirements, C# Doctor distinguishes an SDK that is missing from one that is installed but outdated. It labels the suggested action **Install** or **Update** accordingly, based on the applicable .NET release track and workspace SDK requirements. Review **Technical details** for diagnostic information and details about the suggested recovery. When a repair needs to be done manually, follow the numbered instructions and links shown there.
 
-An incompatible or missing C# extension is a separate tooling prerequisite from the .NET SDK. When C# Doctor reports this issue, it shows the installed C# extension version (or **Not installed**) and the required version separately from the SDK; the required version is displayed as “{version} or later.” For an installed but incompatible extension, choose **Upgrade C# extension** to install the latest release or pre-release from the configured channel; C# Doctor then reloads the VS Code window. If the extension is missing, choose **Install C# extension** to open its details in VS Code's Extensions view. If the details cannot be loaded, C# Doctor displays a warning and opens the extension's official Marketplace page in your browser instead. Select **Install** on the extension page and follow VS Code's installation and reload guidance. C# Doctor does not sign you in, install the missing extension, or reload the window automatically. In either case, this is a C# extension requirement, not a .NET SDK version requirement.
+An incompatible or missing C# extension is a separate tooling prerequisite from the .NET SDK. When C# Doctor reports this issue, it shows the installed C# extension version (or **Not installed**) and the required version separately from the SDK; the required version is displayed as “{version} or later.” This is a C# extension requirement, not a .NET SDK version requirement.
+
+In the upcoming C# prerequisite recovery update, C# Doctor remains available in a limited mode when the C# extension is missing or incompatible, without starting workspace services. Choose **Install C# extension** or **Upgrade C# extension** to ask VS Code to install the latest release or pre-release from the configured channel. These actions use the same recovery as the C# extension compatibility prompt, which explains that installation will reload the VS Code window. After a successful installation, C# Doctor requests the window reload. If installation fails, C# Doctor displays a localized failure message, the action remains available to retry, and C# Doctor does not reload the window. Opening C# Doctor or selecting **Recheck** does not install the extension or reload the window automatically. C# Doctor does not sign you in.
 
 When a safe, authorized runtime installation is the sole offered action, installation is primary and default, and **Analyze with Copilot** is not offered. In supported diagnostic states where analysis is offered—including runtime guidance without an authorized install action, SDK or runtime acquisition failures, root-configuration failures, project configuration failures, and after a failed installation—**Analyze with Copilot** is first and default. Available recovery actions, such as **Open output**, **Retry**, or **Recheck workspace**, remain separate, explicit secondary choices.
 
@@ -98,7 +100,7 @@ If NuGet restore fails but usable project data from an earlier evaluation is ava
 
 When offered, **Analyze with Copilot** opens a new Ask-mode Copilot Chat with relevant health-check evidence, which may include the selected tooling host, SDK or runtime selections, and missing-runtime details. It also includes restore diagnostics when applicable and links to the C# Dev Kit log and, when available, the retained MSBuild binary log. Analysis is optional, diagnostic-only, and non-mutating: it does not edit files or settings, run commands, install or repair SDKs and runtimes, retry checks, or switch the selected host.
 
-Recovery actions that install an SDK or reload VS Code require your confirmation; C# Doctor does not silently install or reload. Security advisories identify the distinct vulnerable packages and provide **Review Recommendations**. A healthy workspace may also show informational guidance about .NET 10 support; that guidance is not a failed requirement.
+SDK installation requires your confirmation; C# Doctor does not silently install an SDK or install/reload the C# extension. Security advisories identify the distinct vulnerable packages and provide **Review Recommendations**. A healthy workspace may also show informational guidance about .NET 10 support; that guidance is not a failed requirement.
 
 ## Choose the guide for your task
 
