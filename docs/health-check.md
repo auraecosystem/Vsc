@@ -77,7 +77,7 @@ To investigate, click the Doctor status bar item or run **C#: Check health with 
 
 | Stage | What C# Dev Kit checks |
 |---|---|
-| **Tooling Requirements** | A compatible C# extension is available when required, and a supported .NET SDK can be selected and is compatible with the workspace's `global.json`. |
+| **Tooling Requirements** | A compatible C# extension is available when required, a supported .NET SDK can be selected and is compatible with the workspace's `global.json`, and any required PATH/.NET root correction is complete. |
 | **Restore NuGet Packages** | NuGet restore completed sufficiently for project evaluation. |
 | **Detect Project Configuration** | C# Dev Kit evaluated the projects and identified their target frameworks. |
 | **Project Runtime Requirements** | The exact runtime families and bands needed to run, debug, or test the evaluated projects are available. |
