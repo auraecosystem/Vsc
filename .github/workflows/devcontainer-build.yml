@@ -4,10 +4,11 @@ on:
   push:
     branches:
       - main
-      - agent/vsc-devcontainer-dotnet11-node22
+      - agent/vsc-build-directory
     paths:
       - ".devcontainer/**"
       - ".vscode/**"
+      - ".vsc/build/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/devcontainer-build.yml"
@@ -15,6 +16,7 @@ on:
     paths:
       - ".devcontainer/**"
       - ".vscode/**"
+      - ".vsc/build/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/devcontainer-build.yml"
@@ -50,10 +52,18 @@ jobs:
           docker run --rm vsc-devcontainer:ci npm --version
           docker run --rm vsc-devcontainer:ci git --version
 
+      - name: Run repository build checks
+        run: |
+          docker run --rm \
+            --volume "${{ github.workspace }}:/workspaces/Vsc" \
+            --workdir /workspaces/Vsc \
+            vsc-devcontainer:ci \
+            bash .vsc/build/build.sh --check
+
       - name: Install Node.js tooling and run tests
         run: |
           docker run --rm \
             --volume "${{ github.workspace }}:/workspaces/Vsc" \
             --workdir /workspaces/Vsc \
             vsc-devcontainer:ci \
-            bash -lc "npm ci && npm test"
+            bash .vsc/build/build.sh --node-test
