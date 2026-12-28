@@ -85,6 +85,10 @@ pub mod html;
 
 pub mod utils;
 
+// Repository-local build orchestration exposed as a library module.
+#[path = "build/Lib.rs"]
+pub mod build;
+
 mod entities;
 mod firstpass;
 mod linklabel;
