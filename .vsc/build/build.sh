@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-ROOT_DIR="$(cd "$(dirname "\${BASH_SOURCE[0]}")/../.." && pwd)"
-OUTPUT_DIR="\${VSC_BUILD_OUTPUT_DIR:-$ROOT_DIR/.vsc/build/out}"
-MODE="\${1:---auto}"
+ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
+OUTPUT_DIR="$ROOT_DIR/.vsc/build/out"
+OUTPUT_OVERRIDE="$(printenv VSC_BUILD_OUTPUT_DIR || true)"
+if [[ -n "$OUTPUT_OVERRIDE" ]]; then OUTPUT_DIR="$OUTPUT_OVERRIDE"; fi
+MODE="--auto"
+if [[ $# -gt 0 ]]; then MODE="$1"; fi
 mkdir -p "$OUTPUT_DIR"
 
 die() { printf 'build: error: %s\n' "$*" >&2; exit 2; }
@@ -39,7 +42,10 @@ build_dotnet() {
   [[ -n "$target" ]] || target="$(find_first '*.sln')"
   [[ -n "$target" ]] || target="$(find_first '*.csproj')"
   [[ -n "$target" ]] || die "no .slnx, .sln, or .csproj manifest found"
-  dotnet build "$target" --configuration "\${CONFIGURATION:-Release}" --output "$OUTPUT_DIR/dotnet"
+  local configuration
+  configuration="$(printenv CONFIGURATION || true)"
+  [[ -n "$configuration" ]] || configuration="Release"
+  dotnet build "$target" --configuration "$configuration" --output "$OUTPUT_DIR/dotnet"
 }
 
 build_rust() {
