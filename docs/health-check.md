@@ -53,18 +53,52 @@ The SDK used to run the tooling is separate from the frameworks your projects ta
 
 The health check makes that dependency visible and recoverable. Instead of allowing an incompatible SDK, missing runtime, or failed project evaluation to cause unrelated features to fail later, it shows the exact stage that needs attention and provides one next action.
 
-To open C# Doctor, run **C#: Check health with C# Doctor** from the Command Palette in Visual Studio Code.
+## When C# Doctor starts
+
+C# Doctor stays unloaded until a non-untitled C# file (`.cs`) is visible in an editor. Core SDK selection, `global.json` observation, and runtime readiness continue in the background so builds can become ready without starting Doctor.
+
+Before that first C# editor appears, **C#: Check health with C# Doctor** and blocked **New Project** requests explain how to start Doctor; they do not queue a repair. Restored Doctor tabs show a lightweight placeholder and hydrate in the same tab after activation.
+
+When Doctor starts, it evaluates the current workspace evidence. If requirements are unmet, it opens once to show the problem; healthy workspaces remain silent. After activation, Doctor stays loaded even if the C# editor closes.
+
+To open C# Doctor after activation, run **C#: Check health with C# Doctor** from the Command Palette in Visual Studio Code.
+
+## When C# Doctor opens
+
+C# Doctor may open automatically once during initial workspace setup if it finds a problem that needs attention. Healthy startup stays silent.
+
+After initial setup, edits to any file do not automatically open Doctor or take focus from the editor, including unfinished edits saved by Auto Save. Checks continue in the background, and an already-open Doctor view stays up to date.
+
+The C# Doctor status bar item uses the theme error color for blocked or failed requirements and warning color for conditions needing attention. Ready advisories and routine loading remain uncolored. The project-status item continues showing project information without severity coloring.
+
+To investigate, click the Doctor status bar item or run **C#: Check health with C# Doctor** from the Command Palette.
 
 ## What the stages mean
 
 | Stage | What C# Dev Kit checks |
 |---|---|
-| **Tooling Requirements** | A supported .NET SDK can be selected and is compatible with the workspace's `global.json`. |
+| **Tooling Requirements** | A compatible C# extension is available when required, and a supported .NET SDK can be selected and is compatible with the workspace's `global.json`. |
 | **Restore NuGet Packages** | NuGet restore completed sufficiently for project evaluation. |
 | **Detect Project Configuration** | C# Dev Kit evaluated the projects and identified their target frameworks. |
 | **Project Runtime Requirements** | The .NET and ASP.NET Core runtimes needed to run, debug, or test the evaluated projects are available. |
 
 A red **Failed** state blocks that requirement and may block a later stage. An amber **Needs attention** state means C# Dev Kit has usable project information, but part of the workspace is degraded. Missing required project runtimes block runtime readiness until all reported .NET and ASP.NET Core runtime bands are installed.
+
+## Understand results and recovery actions
+
+C# Doctor summarizes completed stages and keeps the next recovery action focused on the current issue. If a check is still waiting, the view indicates that it is waiting; if a VS Code reload is needed, it remains explicitly pending until you reload.
+
+For tooling requirements, C# Doctor distinguishes an SDK that is missing from one that is installed but outdated. It labels the suggested action **Install** or **Update** accordingly, based on the applicable .NET release track and workspace SDK requirements. Review **Technical details** for diagnostic information and details about the suggested recovery. When a repair needs to be done manually, follow the numbered instructions and links shown there.
+
+An incompatible or missing C# extension is a separate tooling prerequisite from the .NET SDK. When C# Doctor reports this issue, it shows the installed C# extension version (or **Not installed**) and the required version separately from the SDK; the required version is displayed as “{version} or later.” For an installed but incompatible extension, choose **Upgrade C# extension** to install the latest release or pre-release from the configured channel; C# Doctor then reloads the VS Code window. If the extension is missing, choose **Install C# extension** to open its details in VS Code's Extensions view. If the details cannot be loaded, C# Doctor displays a warning and opens the extension's official Marketplace page in your browser instead. Select **Install** on the extension page and follow VS Code's installation and reload guidance. C# Doctor does not sign you in, install the missing extension, or reload the window automatically. In either case, this is a C# extension requirement, not a .NET SDK version requirement.
+
+When a safe, authorized runtime installation is the sole offered action, installation is primary and default, and **Analyze with Copilot** is not offered. In supported diagnostic states where analysis is offered—including runtime guidance without an authorized install action, SDK or runtime acquisition failures, root-configuration failures, project configuration failures, and after a failed installation—**Analyze with Copilot** is first and default. Available recovery actions, such as **Open output**, **Retry**, or **Recheck workspace**, remain separate, explicit secondary choices.
+
+If NuGet restore fails but usable project data from an earlier evaluation is available, C# Doctor keeps that warm, potentially stale data available and shows a degraded, non-blocking **Needs attention** state. **Analyze with Copilot** is the first, default action; **Open output** and **Recheck workspace** remain explicit secondary actions. This does not change blocking configuration failures or advisory-only **Needs attention** states.
+
+When offered, **Analyze with Copilot** opens a new Ask-mode Copilot Chat with relevant health-check evidence, which may include the selected tooling host, SDK or runtime selections, and missing-runtime details. It also includes restore diagnostics when applicable and links to the C# Dev Kit log and, when available, the retained MSBuild binary log. Analysis is optional, diagnostic-only, and non-mutating: it does not edit files or settings, run commands, install or repair SDKs and runtimes, retry checks, or switch the selected host.
+
+Recovery actions that install an SDK or reload VS Code require your confirmation; C# Doctor does not silently install or reload. Security advisories identify the distinct vulnerable packages and provide **Review Recommendations**. A healthy workspace may also show informational guidance about .NET 10 support; that guidance is not a failed requirement.
 
 ## Choose the guide for your task
 
