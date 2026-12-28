@@ -80,7 +80,7 @@ To investigate, click the Doctor status bar item or run **C#: Check health with 
 | **Tooling Requirements** | A compatible C# extension is available when required, and a supported .NET SDK can be selected and is compatible with the workspace's `global.json`. |
 | **Restore NuGet Packages** | NuGet restore completed sufficiently for project evaluation. |
 | **Detect Project Configuration** | C# Dev Kit evaluated the projects and identified their target frameworks. |
-| **Project Runtime Requirements** | The .NET and ASP.NET Core runtimes needed to run, debug, or test the evaluated projects are available. |
+| **Project Runtime Requirements** | The exact runtime families and bands needed to run, debug, or test the evaluated projects are available. |
 
 A red **Failed** state blocks that requirement and may block a later stage. An amber **Needs attention** state means C# Dev Kit has usable project information, but part of the workspace is degraded. Missing required project runtimes block runtime readiness until all reported .NET and ASP.NET Core runtime bands are installed.
 
