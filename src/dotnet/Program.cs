@@ -48,7 +48,7 @@ catch (Exception exception) when (exception is System.ComponentModel.Win32Except
 
 static string? FindRepositoryRoot(string startDirectory)
 {
-    var current = new DirectoryInfo(startDirectory);
+    DirectoryInfo? current = new DirectoryInfo(startDirectory);
     while (current is not null)
     {
         if (File.Exists(Path.Combine(current.FullName, ".vsc", "build", "build.sh")))
