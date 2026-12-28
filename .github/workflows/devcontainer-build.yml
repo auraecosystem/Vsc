@@ -5,10 +5,16 @@ on:
     branches:
       - main
       - agent/vsc-build-directory
+      - agent/vsc-native-macos-dotnet-and-build-manifests
     paths:
       - ".devcontainer/**"
       - ".vscode/**"
       - ".vsc/build/**"
+      - "src/dotnet/**"
+      - "Vsc.sln"
+      - "Vsc.slnx"
+      - "global.json"
+      - "Cargo.toml"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/devcontainer-build.yml"
@@ -17,6 +23,11 @@ on:
       - ".devcontainer/**"
       - ".vscode/**"
       - ".vsc/build/**"
+      - "src/dotnet/**"
+      - "Vsc.sln"
+      - "Vsc.slnx"
+      - "global.json"
+      - "Cargo.toml"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/devcontainer-build.yml"
@@ -59,6 +70,14 @@ jobs:
             --workdir /workspaces/Vsc \
             vsc-devcontainer:ci \
             bash .vsc/build/build.sh --check
+
+      - name: Compile .NET solution
+        run: |
+          docker run --rm \
+            --volume "${{ github.workspace }}:/workspaces/Vsc" \
+            --workdir /workspaces/Vsc \
+            vsc-devcontainer:ci \
+            dotnet build Vsc.slnx --configuration Release --output .vsc/build/out/dotnet
 
       - name: Install Node.js tooling and run tests
         run: |
