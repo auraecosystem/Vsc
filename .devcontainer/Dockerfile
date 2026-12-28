@@ -1,4 +1,3 @@
-
 # System dependencies and Node.js 22
 ENV DEBIAN_FRONTEND=noninteractive
 
